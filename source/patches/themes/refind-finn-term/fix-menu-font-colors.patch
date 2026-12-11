@@ -6,8 +6,8 @@ diff --git a/src/gen.py b/src/gen.py
      asc, desc = f.getmetrics()
      ybase = (h - (asc + desc)) // 2
 -    lavender = (196, 181, 253, 255)  # helles Lavendel für gute Lesbarkeit
-+    # rEFInd inverts glyph RGB on dark backgrounds; store the complement so
-+    # the rendered menu text has the intended lavender color.
++    # rEFInd complements font RGB when rendering on a dark background.
++    # Store the complement so the result is lavender at runtime.
 +    lavender = tuple(255 - channel for channel in (196, 181, 253)) + (255,)
      for i in range(95):
          ch = chr(32 + i)
@@ -28,7 +28,7 @@ diff --git a/src/preview.py b/src/preview.py
  
  # Menütext aus dem generierten rEFInd-Font rendern (so sieht's wirklich aus)
  fontimg = Image.open(font_path).convert("RGBA")
-+# Match rEFInd's glyph inversion on the dark theme background.
++# rEFInd complements glyph RGB on dark backgrounds.
 +rgb = ImageOps.invert(fontimg.convert("RGB"))
 +fontimg = Image.merge("RGBA", (*rgb.split(), fontimg.getchannel("A")))
  cell = fontimg.width // 96
