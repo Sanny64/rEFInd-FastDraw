@@ -1,0 +1,23 @@
+--- a/themes/finn-term/theme.conf
++++ b/themes/finn-term/theme.conf
+@@ -4,7 +4,7 @@
+ icons_dir themes/finn-term/icons
+ 
+ banner themes/finn-term/background.png
+-banner_scale fillscreen
++banner_scale noscale
+ 
+ selection_big themes/finn-term/selection_big.png
+ selection_small themes/finn-term/selection_small.png
+@@ -14,7 +14,6 @@
+ big_icon_size 256
+ small_icon_size 96
+ 
+-# icon sizes and font are synced when you run src/gen.py (see README).
+-# "max" lets the firmware pick its biggest mode, a fixed value can break
+-# boot on screens that don't support it.
+-resolution max
++# set this to your display's native resolution so the scanlines stay
++# pixel-perfect (and regenerate the background at the same size, see README)
++resolution 2560 1440
+\ No newline at end of file

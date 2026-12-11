@@ -1,0 +1,178 @@
+--- a/refind.conf
++++ b/refind.conf
+@@ -10,7 +10,7 @@
+ # shortcut key. If no matching shortcut is found, rEFInd displays its
+ # menu with no timeout.
+ #
+-timeout 20
++timeout 10
+ 
+ # Set the logging level. When set to 0, rEFInd does not log its actions.
+ # When set to 1 or above, rEFInd creates a file called refind.log in
+@@ -272,7 +272,7 @@
+ #  netboot          - launch the ipxe.efi tool for network (PXE) booting
+ # Default is shell,memtest,gdisk,apple_recovery,windows_recovery,mok_tool,about,hidden_tags,shutdown,reboot,firmware,fwupdate
+ #
+-#showtools shell, bootorder, gdisk, memtest, mok_tool, apple_recovery, windows_recovery, about, hidden_tags, reboot, exit, firmware, fwupdate
++showtools shutdown, reboot, hidden_tags, firmware, about
+ 
+ # Tool binaries to be excluded from the tools line, even if the
+ # general class is specified in showtools. This enables trimming an
+@@ -283,7 +283,7 @@
+ # name, or partition GUID) and a full pathname.
+ # Default is an empty list (nothing is excluded)
+ #
+-#dont_scan_tools ESP2:/EFI/ubuntu/mmx64.efi,gptsync_x64.efi
++dont_scan_tools EFI/refind/mmx64.efi
+ 
+ # Boot loaders that can launch a Windows restore or emergency system.
+ # These tend to be OEM-specific.
+@@ -320,7 +320,7 @@
+ # On UEFI PCs, default is internal,external,optical,manual
+ # On Macs, default is internal,hdbios,external,biosexternal,optical,cd,manual
+ #
+-#scanfor internal,external,optical,manual,firmware
++scanfor manual
+ 
+ # By default, rEFInd relies on the UEFI firmware to detect BIOS-mode boot
+ # devices. This sometimes doesn't detect all the available devices, though.
+@@ -385,7 +385,7 @@
+ # partition unique GUID, as in "myvol:EFI/somedir" to exclude EFI/somedir
+ # from the scan on the myvol volume but not on other volumes.
+ #
+-#dont_scan_dirs ESP:/EFI/boot,EFI/Dell,EFI/memtest86
++dont_scan_dirs ESP:/EFI/boot,EFI/Microsoft
+ 
+ # Files that should NOT be included as EFI boot loaders (on the
+ # first line of the display). If you're using a boot loader that
+@@ -410,7 +410,7 @@
+ # specify "+" as the first item in the new list; if you don't, then
+ # items from the default list are likely to appear.
+ #
+-#dont_scan_files shim.efi,MokManager.efi
++dont_scan_files +,bootmgfw.efi
+ 
+ # EFI NVRAM Boot#### variables that should NOT be presented as loaders
+ # when "firmware" is an option to "scanfor". The comma-separated list
+@@ -603,106 +603,23 @@
+ # except when you must pass a forward slash to the loader, as when
+ # passing a root= option to a Linux kernel.
+ 
+-# Below are several sample boot stanzas. All are disabled by default.
+-# Find one similar to what you need, copy it, remove the "disabled" line,
+-# and adjust the entries to suit your needs.
+-
+-# A sample entry for a Linux 3.13 kernel with EFI boot stub support
+-# on a partition with a GUID of 904404F8-B481-440C-A1E3-11A5A954E601.
+-# This entry includes Linux-specific boot options and specification
+-# of an initial RAM disk. Note uses of Linux-style forward slashes.
+-# Also note that a leading slash is optional in file specifications.
+-menuentry Linux {
+-    icon EFI/refind/icons/os_linux.png
+-    volume 904404F8-B481-440C-A1E3-11A5A954E601
+-    loader bzImage-3.3.0-rc7
+-    initrd initrd-3.3.0.img
+-    options "ro root=UUID=5f96cafa-e0a7-4057-b18f-fa709db5b837"
+-    disabled
+-}
++include themes/finn-term/theme.conf
+ 
+-# Below is a more complex Linux example, specifically for Arch Linux.
+-# This example MUST be modified for your specific installation; if nothing
+-# else, the PARTUUID code must be changed for your disk. Because Arch Linux
+-# does not include version numbers in its kernel and initrd filenames, you
+-# may need to use manual boot stanzas when using fallback initrds or
+-# multiple kernels with Arch. This example is modified from one in the Arch
+-# wiki page on rEFInd (https://wiki.archlinux.org/index.php/rEFInd).
+-menuentry "Arch Linux" {
+-    icon     /EFI/refind/icons/os_arch.png
+-    volume   "Arch Linux"
+-    loader   /boot/vmlinuz-linux
+-    initrd   /boot/initramfs-linux.img
+-    options  "root=PARTUUID=5028fa50-0079-4c40-b240-abfaf28693ea rw add_efi_memmap"
+-    submenuentry "Boot using fallback initramfs" {
+-        initrd /boot/initramfs-linux-fallback.img
+-    }
+-    submenuentry "Boot to terminal" {
+-        add_options "systemd.unit=multi-user.target"
+-    }
+-    disabled
++menuentry "Linux Mint" {
++    icon /EFI/refind/themes/finn-term/icons/os_linuxmint.png
++    loader /EFI/ubuntu/shimx64.efi
++    graphics on
+ }
+ 
+-# A sample entry for loading Ubuntu using its standard name for
+-# its GRUB 2 boot loader. Note uses of Linux-style forward slashes
+-menuentry Ubuntu {
+-    loader /EFI/ubuntu/grubx64.efi
+-    icon /EFI/refind/icons/os_linux.png
+-    disabled
++menuentry "Windows 11" {
++    icon     /EFI/refind/themes/finn-term/icons/os_win.png
++    loader   /EFI/Microsoft/Boot/bootmgfw.efi
++    graphics on
+ }
+ 
+-# A minimal ELILO entry, which probably offers nothing that
+-# auto-detection can't accomplish.
+-menuentry "ELILO" {
+-    loader \EFI\elilo\elilo.efi
+-    disabled
+-}
++# Temporary FastDraw benchmark settings
++log_level 1
+ 
+-# Like the ELILO entry, this one offers nothing that auto-detection
+-# can't do; but you might use it if you want to disable auto-detection
+-# but still boot Windows....
+-menuentry "Windows 7" {
+-    loader \EFI\Microsoft\Boot\bootmgfw.efi
+-    disabled
+-}
+-
+-# EFI shells are programs just like boot loaders, and can be
+-# launched in the same way. You can pass a shell the name of a
+-# script that it's to run on the "options" line. The script
+-# could initialize hardware and then launch an OS, or it could
+-# do something entirely different.
+-menuentry "Windows via shell script" {
+-    icon \EFI\refind\icons\os_win.png
+-    loader \EFI\tools\shell.efi
+-    options "fs0:\EFI\tools\launch_windows.nsh"
+-    disabled
+-}
+-
+-# MacOS is normally detected and run automatically; however,
+-# if you want to do something unusual, a manual boot stanza may
+-# be the way to do it. This one does nothing very unusual, but
+-# it may serve as a starting point. Note that you'll almost
+-# certainly need to change the "volume" line for this example
+-# to work.
+-menuentry "My macOS" {
+-    icon \EFI\refind\icons\os_mac.png
+-    volume "macOS boot"
+-    loader \System\Library\CoreServices\boot.efi
+-    disabled
+-}
+-
+-# The firmware_bootnum token takes a HEXADECIMAL value as an option
+-# and sets that value using the EFI's BootNext variable and then
+-# reboots the computer. This then causes a one-time boot of the
+-# computer using this EFI boot option. It can be used for various
+-# purposes, but one that's likely to interest some rEFInd users is
+-# that some Macs with HiDPI displays produce lower-resolution
+-# desktops when booted through rEFInd than when booted via Apple's
+-# own boot manager. Booting using the firmware_bootnum option
+-# produces the better resolution. Note that no loader option is
+-# used in this type of configuration.
+-menuentry "macOS via BootNext" {
+-    icon /EFI/refind/icons/os_mac.png
+-    firmware_bootnum 80
+-    disabled
+-}
++menuentry "FastDraw GOP Benchmark" {
++    loader \EFI\refind\refind_x64_benchmark_test.efi
++}
+\ No newline at end of file

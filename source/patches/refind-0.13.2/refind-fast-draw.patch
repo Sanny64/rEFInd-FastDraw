@@ -1,0 +1,192 @@
+diff -ruN --strip-trailing-cr -x '*.o' -x '*.a' -x '*.so' -x '*.efi' -x '*.orig' -x '*.before_*' a/EfiLib/DevicePathUtilities.h b/EfiLib/DevicePathUtilities.h
+--- a/EfiLib/DevicePathUtilities.h	2021-02-21 22:40:57.000000000 +0100
++++ b/EfiLib/DevicePathUtilities.h	2026-12-02 14:02:14.215122204 +0100
+@@ -217,17 +217,4 @@
+ --*/
+ ;
+ 
+-typedef struct {
+-  EFI_DEVICE_PATH_UTILS_GET_DEVICE_PATH_SIZE GetDevicePathSize;
+-  EFI_DEVICE_PATH_UTILS_DUP_DEVICE_PATH      DuplicateDevicePath;
+-  EFI_DEVICE_PATH_UTILS_APPEND_PATH          AppendDevicePath;
+-  EFI_DEVICE_PATH_UTILS_APPEND_NODE          AppendDeviceNode;
+-  EFI_DEVICE_PATH_UTILS_APPEND_INSTANCE      AppendDevicePathInstance;
+-  EFI_DEVICE_PATH_UTILS_GET_NEXT_INSTANCE    GetNextDevicePathInstance;
+-  EFI_DEVICE_PATH_UTILS_IS_MULTI_INSTANCE    IsDevicePathMultiInstance;
+-  EFI_DEVICE_PATH_UTILS_CREATE_NODE          CreateDeviceNode;
+-} EFI_DEVICE_PATH_UTILITIES_PROTOCOL;
+-
+-extern EFI_GUID gEfiDevicePathUtilitiesProtocolGuid;
+-
+ #endif
+diff -ruN --strip-trailing-cr -x '*.o' -x '*.a' -x '*.so' -x '*.efi' -x '*.orig' -x '*.before_*' a/EfiLib/gnuefi-helper.c b/EfiLib/gnuefi-helper.c
+--- a/EfiLib/gnuefi-helper.c	2021-02-21 22:40:57.000000000 +0100
++++ b/EfiLib/gnuefi-helper.c	2026-12-02 14:02:14.215208304 +0100
+@@ -20,7 +20,6 @@
+ #include "refit_call_wrapper.h"
+ #include "LegacyBios.h"
+ 
+-EFI_GUID gEfiDevicePathUtilitiesProtocolGuid = { 0x09576E91, 0x6D3F, 0x11D2, { 0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B }};
+ EFI_GUID gEfiLegacyBiosProtocolGuid = { 0xdb9a1e3d, 0x45cb, 0x4abb, { 0x85, 0x3b, 0xe5, 0x38, 0x7f, 0xdb, 0x2e, 0x2d }};
+ 
+ /**
+diff -ruN --strip-trailing-cr -x '*.o' -x '*.a' -x '*.so' -x '*.efi' -x '*.orig' -x '*.before_*' a/libeg/screen.c b/libeg/screen.c
+--- a/libeg/screen.c	2021-03-13 19:04:30.000000000 +0100
++++ b/libeg/screen.c	2026-12-02 21:59:58.051826774 +0100
+@@ -474,6 +474,45 @@
+     }
+ }
+ 
++// FASTBLT: copy an image straight into the linear framebuffer (patch_fastblt.py).
++// Returns FALSE (and draws nothing) if anything about the mode looks unsafe.
++static BOOLEAN egFastBlt(EG_IMAGE *Img, UINTN X, UINTN Y)
++{
++    EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *Info;
++    UINTN Pps, W, H, Row, Cnt;
++    UINT8 *D, *S;
++
++    if (GraphicsOutput == NULL || GraphicsOutput->Mode == NULL || GraphicsOutput->Mode->Info == NULL ||
++        Img == NULL || Img->PixelData == NULL)
++        return FALSE;
++    Info = GraphicsOutput->Mode->Info;
++    if (Info->PixelFormat != PixelBlueGreenRedReserved8BitPerColor ||
++        GraphicsOutput->Mode->FrameBufferBase == 0)
++        return FALSE;
++    W = Info->HorizontalResolution;
++    H = Info->VerticalResolution;
++    Pps = Info->PixelsPerScanLine;
++    if (W != egScreenWidth || H != egScreenHeight || Pps < W)
++        return FALSE;
++    if (GraphicsOutput->Mode->FrameBufferSize < Pps * H * 4)
++        return FALSE;
++    if (X + Img->Width > W || Y + Img->Height > H)
++        return FALSE;
++
++    for (Row = 0; Row < Img->Height; Row++) {
++        D = (UINT8 *)(UINTN) GraphicsOutput->Mode->FrameBufferBase + ((Y + Row) * Pps + X) * 4;
++        S = (UINT8 *) Img->PixelData + Row * Img->Width * 4;
++        if (((Img->Width | X) & 1) == 0) {
++            Cnt = Img->Width / 2;
++            __asm__ __volatile__("rep movsq" : "+D"(D), "+S"(S), "+c"(Cnt) : : "memory");
++        } else {
++            Cnt = Img->Width;
++            __asm__ __volatile__("rep movsl" : "+D"(D), "+S"(S), "+c"(Cnt) : : "memory");
++        }
++    }
++    return TRUE;
++}
++
+ VOID egDrawImage(IN EG_IMAGE *Image, IN UINTN ScreenPosX, IN UINTN ScreenPosY)
+ {
+     EG_IMAGE *CompImage = NULL;
+@@ -501,7 +540,9 @@
+        egComposeImage(CompImage, Image, 0, 0);
+     }
+ 
+-    if (GraphicsOutput != NULL) {
++    if (egFastBlt(CompImage, ScreenPosX, ScreenPosY)) {
++       // drawn directly into the framebuffer
++    } else if (GraphicsOutput != NULL) {
+        refit_call10_wrapper(GraphicsOutput->Blt, GraphicsOutput,
+                             (EFI_GRAPHICS_OUTPUT_BLT_PIXEL *)CompImage->PixelData,
+                             EfiBltBufferToVideo, 0, 0, ScreenPosX, ScreenPosY, CompImage->Width,
+diff -ruN --strip-trailing-cr -x '*.o' -x '*.a' -x '*.so' -x '*.efi' -x '*.orig' -x '*.before_*' a/refind/menu.c b/refind/menu.c
+--- a/refind/menu.c	2021-03-08 04:50:07.000000000 +0100
++++ b/refind/menu.c	2026-12-02 21:41:32.567854934 +0100
+@@ -1092,6 +1092,14 @@
+                      UINTN row0PosY, UINTN row1PosY, UINTN textPosY) {
+     INTN i;
+ 
++    // Patch: draw the static hints first, before the icons
++    if (!(GlobalConfig.HideUIFlags & HIDEUI_FLAG_HINTS)) {
++        DrawTextWithTransparency(Screen->Hint1, (UGAWidth - egComputeTextWidth(Screen->Hint1)) / 2,
++                                 UGAHeight - (egGetFontHeight() * 3));
++        DrawTextWithTransparency(Screen->Hint2, (UGAWidth - egComputeTextWidth(Screen->Hint2)) / 2,
++                                 UGAHeight - (egGetFontHeight() * 2));
++    } // if
++
+     if (Screen->Entries[State->CurrentSelection]->Row == 0)
+         AdjustScrollState(State);
+     for (i = State->FirstVisible; i <= State->MaxIndex; i++) {
+@@ -1115,12 +1123,6 @@
+           DrawTextWithTransparency(L"", 0, textPosY);
+     }
+ 
+-    if (!(GlobalConfig.HideUIFlags & HIDEUI_FLAG_HINTS)) {
+-        DrawTextWithTransparency(Screen->Hint1, (UGAWidth - egComputeTextWidth(Screen->Hint1)) / 2,
+-                                 UGAHeight - (egGetFontHeight() * 3));
+-        DrawTextWithTransparency(Screen->Hint2, (UGAWidth - egComputeTextWidth(Screen->Hint2)) / 2,
+-                                 UGAHeight - (egGetFontHeight() * 2));
+-    } // if
+ } // static VOID PaintAll()
+ 
+ // Move the selection to State->CurrentSelection, adjusting icon row if necessary...
+diff -ruN --strip-trailing-cr -x '*.o' -x '*.a' -x '*.so' -x '*.efi' -x '*.orig' -x '*.before_*' a/refind/screen.c b/refind/screen.c
+--- a/refind/screen.c	2021-02-27 05:01:39.000000000 +0100
++++ b/refind/screen.c	2026-12-02 21:25:24.448296516 +0100
+@@ -434,9 +434,11 @@
+ VOID BltClearScreen(BOOLEAN ShowBanner)
+ {
+     static EG_IMAGE *Banner = NULL;
++    static BOOLEAN BannerDrawnOnce = FALSE;
+     EG_IMAGE *NewBanner = NULL;
+     INTN BannerPosX, BannerPosY;
+     EG_PIXEL Black = { 0x0, 0x0, 0x0, 0 };
++    BOOLEAN FullCover = FALSE;
+ 
+     if (ShowBanner && !(GlobalConfig.HideUIFlags & HIDEUI_FLAG_BANNER)) {
+         // load banner on first call
+@@ -464,19 +466,28 @@
+         } // if Banner exists
+ 
+         // clear and draw banner
+-        if (GlobalConfig.ScreensaverTime != -1)
+-           egClearScreen(&MenuBackgroundPixel);
+-        else
+-           egClearScreen(&Black);
+-
+         if (Banner != NULL) {
+             BannerPosX = (Banner->Width < UGAWidth) ? ((UGAWidth - Banner->Width) / 2) : 0;
+             BannerPosY = (INTN) (ComputeRow0PosY() / 2) - (INTN) Banner->Height;
+             if (BannerPosY < 0)
+                BannerPosY = 0;
+             GlobalConfig.BannerBottomEdge = BannerPosY + Banner->Height;
+-            if (GlobalConfig.ScreensaverTime != -1)
+-               BltImage(Banner, (UINTN) BannerPosX, (UINTN) BannerPosY);
++        }
++
++        if (GlobalConfig.ScreensaverTime != -1) {
++           // Patch: skip the fill on repaints when the banner covers the whole screen anyway
++           if (!(BannerDrawnOnce && Banner != NULL && BannerPosX == 0 && BannerPosY == 0 &&
++                 Banner->Width >= UGAWidth && Banner->Height >= UGAHeight))
++              egClearScreen(&MenuBackgroundPixel);
++        } else {
++           egClearScreen(&Black);
++        }
++
++        if (Banner != NULL && GlobalConfig.ScreensaverTime != -1) {
++            BltImage(Banner, (UINTN) BannerPosX, (UINTN) BannerPosY);
++            BannerDrawnOnce = TRUE;
++            FullCover = (BannerPosX == 0 && BannerPosY == 0 &&
++                         Banner->Width == UGAWidth && Banner->Height == UGAHeight);
+         }
+ 
+     } else { // not showing banner
+@@ -486,7 +497,16 @@
+ 
+     GraphicsScreenDirty = FALSE;
+     egFreeImage(GlobalConfig.ScreenBackground);
+-    GlobalConfig.ScreenBackground = egCopyScreen();
++    GlobalConfig.ScreenBackground = NULL;
++    if (FullCover) {
++        // Patch: the screen holds exactly the banner, so copy it from RAM instead of reading VRAM
++        GlobalConfig.ScreenBackground = egCreateImage(Banner->Width, Banner->Height, FALSE);
++        if (GlobalConfig.ScreenBackground != NULL)
++            CopyMem(GlobalConfig.ScreenBackground->PixelData, Banner->PixelData,
++                    (UINTN) Banner->Width * Banner->Height * sizeof(EG_PIXEL));
++    }
++    if (GlobalConfig.ScreenBackground == NULL)
++        GlobalConfig.ScreenBackground = egCopyScreen();
+ } // VOID BltClearScreen()
+ 
+ 

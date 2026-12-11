@@ -1,0 +1,36 @@
+diff --git a/src/gen.py b/src/gen.py
+--- a/src/gen.py
++++ b/src/gen.py
+@@ -219,7 +219,9 @@ def make_font(size=30, name=None):
+     d = ImageDraw.Draw(img)
+     asc, desc = f.getmetrics()
+     ybase = (h - (asc + desc)) // 2
+-    lavender = (196, 181, 253, 255)  # helles Lavendel für gute Lesbarkeit
++    # rEFInd inverts glyph RGB on dark backgrounds; store the complement so
++    # the rendered menu text has the intended lavender color.
++    lavender = tuple(255 - channel for channel in (196, 181, 253)) + (255,)
+     for i in range(95):
+         ch = chr(32 + i)
+         wpx = f.getlength(ch)
+diff --git a/src/preview.py b/src/preview.py
+--- a/src/preview.py
++++ b/src/preview.py
+@@ -4,7 +4,7 @@ Layout follows the current theme.conf (font, icon sizes) and the actual
+ pixel dimensions of the generated assets, so it works at any resolution."""
+ import os
+ import re
+-from PIL import Image
++from PIL import Image, ImageOps
+ 
+ OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ 
+@@ -57,6 +57,9 @@ for i, ic in enumerate([shell, reset, shutdown]):
+ 
+ # Menütext aus dem generierten rEFInd-Font rendern (so sieht's wirklich aus)
+ fontimg = Image.open(font_path).convert("RGBA")
++# Match rEFInd's glyph inversion on the dark theme background.
++rgb = ImageOps.invert(fontimg.convert("RGB"))
++fontimg = Image.merge("RGBA", (*rgb.split(), fontimg.getchannel("A")))
+ cell = fontimg.width // 96
+ 
+ 
