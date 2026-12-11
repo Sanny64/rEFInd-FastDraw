@@ -36,7 +36,50 @@ general config suggestions to improve the UX of rEFInd.
 
 ## Installation
 
+This repository contains patches and configuration examples, not ready-to-install
+binaries. For general setup, follow the [rEFInd installation documentation](https://www.rodsbooks.com/refind/installing.html)
+and the [Finn Term installation instructions](https://github.com/FaeArtz/refind-finn-term#install).
+
+To install rEFInd with FastDraw, build the patched source as described below, then
+install the resulting binary using the rEFInd documentation. To install the theme,
+use its `install.sh` script from the theme source checkout. The theme-source patch
+below only updates the generated preview; it is not required for the installed theme:
+
+```sh
+sudo /path/to/refind-finn-term/install.sh /path/to/EFI/refind
+```
+
+The optional configuration patches target files on the EFI System Partition (ESP).
+Review them first because `refind.conf.patch` contains machine-specific boot entries
+and paths, then apply them to the corresponding installed files:
+
+```sh
+patch -d /path/to/EFI/refind -p1 < source/patches/config/refind.conf.patch
+patch -d /path/to/EFI/refind -p1 < source/patches/config/theme.conf.patch
+```
+
 ## Build Instructions
+
+The FastDraw patch targets rEFInd 0.13.2. From the repository root, apply it to a
+matching rEFInd source checkout and build with GNU-EFI:
+
+```sh
+patch -d /path/to/refind-0.13.2 -p1 < source/patches/refind-0.13.2/refind-fast-draw.patch
+make -C /path/to/refind-0.13.2 gnuefi
+```
+
+See [rEFInd's build documentation](source/refind-0.13.2/BUILDING.txt) for
+toolchain requirements and other build options. The build produces
+`/path/to/refind-0.13.2/refind/refind_x64.efi` on x86-64.
+
+The Finn Term theme does not need compiling. Apply its patch to a matching theme
+source checkout; it only changes the generated preview, so rebuild that preview
+if needed:
+
+```sh
+patch -d /path/to/refind-finn-term -p1 < source/patches/themes/refind-finn-term/menu_font_color_fix.patch
+make -C /path/to/refind-finn-term preview
+```
 
 ## Disclaimer
 
@@ -47,4 +90,4 @@ The original software and themes used in this project are the property of their 
 This project is not affiliated with or endorsed by the original authors.
 
 Therefore, this repository only provides `*.patch` files to be applied to the original rEFInd and theme sources and
-configs for you to use. Benchmark tests can be found in `.source/tests/`.
+configs for you to use. Benchmark tests can be found in `source/tests/`.

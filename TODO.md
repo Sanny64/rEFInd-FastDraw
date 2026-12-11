@@ -6,7 +6,7 @@
 - [x] Optimize both config files for rEFInd and the "Finn Term" theme.
 
 ## theme tasks
-- [ ] The writing in the "Finn Term" theme is currently not appearing as expected. The text is green instead of purple. Inverting the colors scheme as attempted in `source/patches/themes/refind-finn-term/fix-menu-font-colors.patch` did not actually fix the issue. Further investigation is needed to determine the root cause of the color discrepancy and implement a proper fix.
+- [x] The writing in the "Finn Term" theme is currently not appearing as expected. The text is green instead of purple. Inverting the colors scheme as attempted in `source/patches/themes/refind-finn-term/fix-menu-font-colors.patch` did not actually fix the issue. Further investigation is needed to determine the root cause of the color discrepancy and implement a proper fix.
 
 ## bug fixing tasks
 

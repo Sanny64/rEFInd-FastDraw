@@ -1,0 +1,23 @@
+diff --git a/src/preview.py b/src/preview.py
+--- a/src/preview.py
++++ b/src/preview.py
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env python3
+ """Setzt eine realistische rEFInd-Vorschau aus den Theme-Assets zusammen."""
+-from PIL import Image, ImageDraw, ImageFont
++from PIL import Image, ImageDraw, ImageFont, ImageOps
+ import os
+
+ OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ bg = Image.open(os.path.join(OUT, "background.png")).convert("RGBA")
+@@ -24,7 +24,10 @@ for i, ic in enumerate([shell, reset, shutdown]):
+     bg.alpha_composite(ic, (W // 2 - (gap * 1) - 48 + i * gap, ty))
+ 
+ # Menütext aus dem generierten rEFInd-Font rendern (so sieht's wirklich aus)
+ fontimg = Image.open(os.path.join(OUT, "fonts/jetbrains-mono-30.png")).convert("RGBA")
++# rEFInd complements glyph RGB on dark backgrounds.
++rgb = ImageOps.invert(fontimg.convert("RGB"))
++fontimg = Image.merge("RGBA", (*rgb.split(), fontimg.getchannel("A")))
+ cell = fontimg.width // 96
+ def draw_string(dst, s, cx_center, y):
+     x = cx_center - len(s) * cell // 2
