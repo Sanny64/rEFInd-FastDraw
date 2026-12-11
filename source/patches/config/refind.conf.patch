@@ -172,7 +172,4 @@
 -    firmware_bootnum 80
 -    disabled
 -}
-+menuentry "FastDraw GOP Benchmark" {
-+    loader \EFI\refind\refind_x64_benchmark_test.efi
-+}
 \ No newline at end of file
